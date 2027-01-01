@@ -2,7 +2,9 @@ package org.example.controller;
 
 import org.example.entity.Book;
 import org.example.utility.BookUtility;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -23,11 +25,17 @@ public class BookController {
 
     @PutMapping("/{id}")
     public Book updateBook(@PathVariable int id, @RequestBody Book book) {
-        return BookUtility.updateBook(id, book);
+        Book updatedBook = BookUtility.updateBook(id, book);
+        if (updatedBook == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found");
+        }
+        return updatedBook;
     }
 
     @DeleteMapping("/{id}")
     public void deleteBook(@PathVariable int id) {
-        BookUtility.deleteBook(id);
+        if (!BookUtility.deleteBook(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found");
+        }
     }
 }
