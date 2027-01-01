@@ -6,9 +6,11 @@ User Management application for a Library Management System, utilising [Spring B
 
 - Sign in and create accounts from the Library Portal
 - Separate **Standard User** (email) and **Admin** (username) roles
+- Book catalogue API: logged-in users can view books, admins can add, edit and delete them
 - Passwords hashed with BCrypt
 - User name, email and age encrypted at rest with AES-256-GCM via a JPA `@Convert` attribute converter
-- REST API under `/api/auth` (`/login`, `/register`) for the frontend
+- Session login, role-based access and CSRF protection with Spring Security
+- Failed logins limited to 5 per account from one IP address, and 20 per IP address, every 15 minutes
 
 ## Prerequisites
 
@@ -49,6 +51,7 @@ Example XML file:
         <property name="hibernate.show_sql">true</property>
         <mapping class="org.example.entity.User" />
         <mapping class="org.example.entity.Admin" />
+        <mapping class="org.example.entity.Book" />
     </session-factory>
 </hibernate-configuration>
 ```
@@ -88,6 +91,14 @@ mvn clean compile
 
 Or build it in your favourite IDE e.g. [IntelliJ IDEA](https://www.jetbrains.com/idea/) (Build > Build Project).
 
+## Run tests
+
+```
+mvn test
+```
+
+The tests use a temporary in-memory [H2](https://www.h2database.com/) database, configured in `src/test/resources/hibernate.cfg.xml`, so they don't need PostgreSQL or touch its data. `Table "BOOK" not found` errors in the output are expected: one test hides the table to check that database errors are reported.
+
 ## Run code
 
 Run `org.example.Application` from your IDE, with the project root as the working directory.
@@ -107,6 +118,49 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) to reach the Library Portal login page:
 
 <img width="464" height="582" alt="image" src="https://github.com/user-attachments/assets/ca349f06-7952-4995-9220-b0216c2ad3fc" />
+
+## API
+
+| Method | Path | Access |
+|---|---|---|
+| `GET` | `/api/auth/csrf` | Anyone |
+| `POST` | `/api/auth/register` | Anyone |
+| `POST` | `/api/auth/login` | Anyone |
+| `GET` | `/api/auth/me` | Logged in |
+| `POST` | `/api/auth/logout` | Anyone |
+| `GET` | `/api/users` | Admin |
+| `POST` | `/api/users` | Admin |
+| `PUT` | `/api/users/{id}` | Admin, or the user themselves |
+| `DELETE` | `/api/users/{id}` | Admin |
+| `GET` | `/api/books` | Logged in |
+| `POST` | `/api/books` | Admin |
+| `PUT` | `/api/books/{id}` | Admin |
+| `DELETE` | `/api/books/{id}` | Admin |
+
+`POST`, `PUT` and `DELETE` requests need a CSRF token. Call `GET /api/auth/csrf` first, then send the value of the `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header.
+
+Common error responses:
+
+| Status | Meaning |
+|---|---|
+| `401` | Not logged in, or wrong login details |
+| `403` | Not allowed for this role, or the CSRF token is missing or wrong |
+| `404` | The book doesn't exist |
+| `429` | Too many failed logins; the `Retry-After` header says how many seconds to wait |
+
+Example book:
+
+```json
+{
+  "title": "Example Book",
+  "author": "Example Author",
+  "publisher": "Example Press",
+  "isbn": "9780306406157",
+  "pages": 200,
+  "price": 9.99,
+  "year": 2024
+}
+```
 
 
 
