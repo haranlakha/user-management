@@ -6,7 +6,6 @@ import org.hibernate.SessionFactory;
 import org.hibernate.Transaction;
 import org.hibernate.cfg.Configuration;
 
-import java.util.Collections;
 import java.util.List;
 
 public class BookUtility {
@@ -32,7 +31,7 @@ public class BookUtility {
             return session.createQuery("from Book", Book.class).list();
         } catch (Exception getAllBooksException) {
             System.err.println("getAllBooks failed: " + getAllBooksException.getMessage());
-            return Collections.emptyList();
+            throw new RuntimeException("Failed to get books", getAllBooksException);
         } finally {
             session.close();
         }
@@ -89,14 +88,14 @@ public class BookUtility {
                 transaction.rollback();
             }
             System.err.println("updateBook failed: " + updateBookException.getMessage());
-
-            return null;
+            throw new RuntimeException("Failed to update book", updateBookException);
         } finally {
             session.close();
         }
     }
 
-    public static void deleteBook(int id) {
+    // Returns false if the book doesn't exist
+    public static boolean deleteBook(int id) {
         Session session = getSessionFactory().openSession();
         Transaction transaction = null;
         try {
@@ -104,10 +103,14 @@ public class BookUtility {
 
             Book deletedBook = session.get(Book.class, id);
 
-            if (deletedBook != null) {
-                session.remove(deletedBook);
-                transaction.commit();
+            if (deletedBook == null) {
+                transaction.rollback();
+                return false;
             }
+
+            session.remove(deletedBook);
+            transaction.commit();
+            return true;
         } catch (Exception deleteBookException) {
 
             if (transaction != null) {
@@ -115,6 +118,7 @@ public class BookUtility {
             }
 
             System.err.println("deleteBook failed: " + deleteBookException.getMessage());
+            throw new RuntimeException("Failed to delete book", deleteBookException);
         } finally {
             session.close();
         }
