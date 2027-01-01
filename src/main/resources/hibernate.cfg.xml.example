@@ -13,5 +13,6 @@
         <property name="hibernate.show_sql">true</property>
         <mapping class="org.example.entity.User" />
         <mapping class="org.example.entity.Admin" />
+        <mapping class="org.example.entity.Book" />
     </session-factory>
 </hibernate-configuration>
