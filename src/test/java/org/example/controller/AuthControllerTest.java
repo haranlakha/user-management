@@ -72,4 +72,29 @@ class AuthControllerTest {
                     .andExpect(jsonPath("$.role").value("ADMIN"));
         }
     }
+
+    private ResultActions register(String password, String confirmPassword) throws Exception {
+        return mockMvc.perform(post("/api/auth/register").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Test\", \"email\": \"test@example.com\", \"age\": 30, \"password\": \""
+                        + password + "\", \"confirmPassword\": \"" + confirmPassword + "\"}"));
+    }
+
+    @Test
+    void passwordOver72BytesIsRejectedWithAClearMessage() throws Exception {
+        // The second password has only 40 characters, but each one takes 2 bytes
+        for (String password : new String[]{"a".repeat(73), "\u00e9".repeat(40)}) {
+            register(password, password)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Password is too long. Please use 72 characters or fewer."));
+        }
+    }
+
+    @Test
+    void passwordOf72BytesIsNotTooLong() throws Exception {
+        // Gets past the length check and stops at the next one
+        register("a".repeat(72), "different")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Passwords do not match. Please re-enter."));
+    }
 }
