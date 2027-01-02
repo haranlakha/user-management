@@ -27,6 +27,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +38,8 @@ import java.util.Map;
 public class AuthController {
 
     private static final int MIN_PASSWORD_LENGTH = 8;
+    // BCrypt can't hash anything longer
+    private static final int MAX_PASSWORD_BYTES = 72;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final LoginAttemptService loginAttemptService;
 
@@ -113,6 +116,11 @@ public class AuthController {
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             response.put("success", false);
             response.put("message", "Password must be at least " + MIN_PASSWORD_LENGTH + " characters long.");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            response.put("success", false);
+            response.put("message", "Password is too long. Please use 72 characters or fewer.");
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
         }
         if (!password.equals(request.getConfirmPassword())) {
